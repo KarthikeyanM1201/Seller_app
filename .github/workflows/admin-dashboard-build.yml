@@ -1,0 +1,31 @@
+name: FarmMarket admin dashboard build
+
+on:
+  pull_request:
+    paths:
+      - "admin-dashboard/**"
+  push:
+    branches:
+      - feature/super-admin-dashboard
+    paths:
+      - "admin-dashboard/**"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: admin-dashboard
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: admin-dashboard/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Type-check and build
+        run: npm run build
