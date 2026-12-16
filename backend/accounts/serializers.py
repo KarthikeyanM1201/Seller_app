@@ -19,6 +19,13 @@ class RegisterSerializer(serializers.ModelSerializer):
             "role",
         ]
 
+    def validate_role(self, value):
+        if value == "admin":
+            raise serializers.ValidationError(
+                "Administrator accounts must be created by an existing system administrator."
+            )
+        return value
+
     def create(self, validated_data):
 
         password = validated_data.pop("password")
@@ -68,15 +75,10 @@ class LoginSerializer(serializers.Serializer):
         email = attrs.get("email")
         password = attrs.get("password")
 
-        print("EMAIL:", email)
-        print("PASSWORD:", password)
-
         user = authenticate(
             username=email,
             password=password
         )
-
-        print("AUTH USER:", user)
 
         if user is None:
             raise serializers.ValidationError(
