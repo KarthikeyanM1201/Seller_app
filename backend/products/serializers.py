@@ -21,6 +21,14 @@ class ProductSerializer(serializers.ModelSerializer):
         read_only=True
     )
 
+    def validate_seller(self, seller):
+        request = self.context.get('request')
+        if request and getattr(request.user, 'role', None) == 'seller' and seller != request.user:
+            raise serializers.ValidationError('You can only assign products to your own seller account.')
+        if seller.role != 'seller':
+            raise serializers.ValidationError('The selected account is not a seller.')
+        return seller
+
     class Meta:
         model = Product
         fields = [
