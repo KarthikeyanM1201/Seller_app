@@ -2,6 +2,8 @@ from datetime import timedelta
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
 from django.db.models import Count, Sum, Q
 from django.utils import timezone
 from rest_framework import status
@@ -270,6 +272,10 @@ class AdminUserCreateView(AdminAPIView):
         password = str(data.get("password", ""))
         if not email or not first_name or len(password) < 8:
             return Response({"detail": "Name, email and a password of at least 8 characters are required."}, status=400)
+        try:
+            validate_email(email)
+        except ValidationError:
+            return Response({"detail": "Enter a valid email address."}, status=400)
         if User.objects.filter(email__iexact=email).exists():
             return Response({"detail": "An account with this email already exists."}, status=400)
         if phone and User.objects.filter(phone=phone).exists():
@@ -389,6 +395,10 @@ class AdminUserDetailView(AdminAPIView):
         phone = str(request.data.get("phone", user.phone or "")).strip() or None
         if not first_name or not email:
             return Response({"detail": "Name and email are required."}, status=400)
+        try:
+            validate_email(email)
+        except ValidationError:
+            return Response({"detail": "Enter a valid email address."}, status=400)
         if User.objects.filter(email__iexact=email).exclude(pk=pk).exists():
             return Response({"detail": "This email is already used by another account."}, status=400)
         if phone and User.objects.filter(phone=phone).exclude(pk=pk).exists():
