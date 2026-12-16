@@ -2,7 +2,7 @@ from datetime import timedelta
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
-from django.db.models import Count, Sum
+from django.db.models import Count, Sum, Q
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
@@ -14,6 +14,7 @@ from notifications.models import Notification
 from orders.models import Order
 from payments.models import Payment
 from products.models import Category, Product
+from products.serializers import ProductSerializer
 
 User = get_user_model()
 
@@ -68,7 +69,7 @@ class AdminUserListView(AdminAPIView):
         if role in {"customer", "seller", "delivery", "admin"}:
             qs = qs.filter(role=role)
         if search:
-            qs = qs.filter(username__icontains=search) | qs.filter(email__icontains=search) | qs.filter(phone__icontains=search)
+            qs = qs.filter(Q(username__icontains=search) | Q(email__icontains=search) | Q(phone__icontains=search) | Q(first_name__icontains=search))
         return Response([{
             "id": u.id, "name": u.get_full_name() or u.username, "username": u.username,
             "email": u.email, "phone": u.phone, "role": u.role,
@@ -84,7 +85,9 @@ class AdminUserStatusView(AdminAPIView):
         except User.DoesNotExist:
             return Response({"detail": "User not found."}, status=404)
         if user.pk == request.user.pk:
-            return Response({"detail": "You cannot deactivate your own admin account."}, status=400)
+            return Response({"detail": "You cannot change your own account status."}, status=400)
+        if (user.is_staff or user.is_superuser or user.role == "admin") and not request.user.is_superuser:
+            return Response({"detail": "Only a superuser can change a privileged account."}, status=403)
         if "is_active" not in request.data or not isinstance(request.data["is_active"], bool):
             return Response({"detail": "is_active must be true or false."}, status=400)
         user.is_active = request.data["is_active"]
@@ -187,9 +190,17 @@ class AdminDeliveryAssignView(AdminAPIView):
             partner = User.objects.get(pk=partner_id, role="delivery", is_active=True)
         except (Order.DoesNotExist, User.DoesNotExist, TypeError, ValueError):
             return Response({"detail": "A valid order and active delivery partner are required."}, status=400)
-        delivery, created = Delivery.objects.update_or_create(
-            order=order, defaults={"delivery_partner": partner, "status": "assigned"}
-        )
+        delivery = Delivery.objects.filter(order=order).first()
+        if delivery and delivery.status in {"picked_up", "out_for_delivery", "delivered"}:
+            return Response({"detail": "A delivery that is in progress or completed cannot be reassigned."}, status=409)
+        if delivery:
+            delivery.delivery_partner = partner
+            delivery.status = "assigned"
+            delivery.save(update_fields=["delivery_partner", "status"])
+            created = False
+        else:
+            delivery = Delivery.objects.create(order=order, delivery_partner=partner, status="assigned")
+            created = True
         return Response({"id": delivery.id, "order_id": order.id, "delivery_partner": partner.username, "status": delivery.status},
                         status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
 
@@ -243,3 +254,123 @@ class AdminReportsView(AdminAPIView):
             "orders_by_status": orders_by_status,
             "products_by_category": list(Product.objects.values("category__name").annotate(count=Count("id")).order_by("category__name")),
         })
+
+
+class AdminUserCreateView(AdminAPIView):
+    def post(self, request):
+        data = request.data
+        role = str(data.get("role", "")).strip()
+        if role not in {"customer", "seller", "delivery", "admin"}:
+            return Response({"detail": "Choose a valid account role."}, status=400)
+        if role == "admin" and not request.user.is_superuser:
+            return Response({"detail": "Only a superuser can create administrator accounts."}, status=403)
+        email = str(data.get("email", "")).strip().lower()
+        first_name = str(data.get("first_name", "")).strip()
+        phone = str(data.get("phone", "")).strip() or None
+        password = str(data.get("password", ""))
+        if not email or not first_name or len(password) < 8:
+            return Response({"detail": "Name, email and a password of at least 8 characters are required."}, status=400)
+        if User.objects.filter(email__iexact=email).exists():
+            return Response({"detail": "An account with this email already exists."}, status=400)
+        if phone and User.objects.filter(phone=phone).exists():
+            return Response({"detail": "An account with this phone number already exists."}, status=400)
+        user = User(
+            username=email, email=email, first_name=first_name, phone=phone,
+            role=role, is_active=data.get("is_active", True) is True,
+            is_verified=data.get("is_verified", True) is True,
+        )
+        user.set_password(password)
+        user.is_staff = role == "admin"
+        user.save()
+        return Response({
+            "id": user.id, "name": user.get_full_name() or user.username,
+            "username": user.username, "email": user.email, "phone": user.phone,
+            "role": user.role, "is_active": user.is_active,
+            "is_verified": user.is_verified, "joined_at": user.date_joined,
+        }, status=201)
+
+
+class AdminCategoryListView(AdminAPIView):
+    def get(self, request):
+        categories = Category.objects.all().order_by("name")
+        return Response([{
+            "id": item.id, "name": item.name,
+            "image": request.build_absolute_uri(item.image.url) if item.image else None,
+            "product_count": item.products.count(),
+        } for item in categories])
+
+    def post(self, request):
+        name = str(request.data.get("name", "")).strip()
+        if not name:
+            return Response({"detail": "Category name is required."}, status=400)
+        if Category.objects.filter(name__iexact=name).exists():
+            return Response({"detail": "This category already exists."}, status=400)
+        category = Category.objects.create(name=name, image=request.FILES.get("image"))
+        return Response({
+            "id": category.id, "name": category.name,
+            "image": request.build_absolute_uri(category.image.url) if category.image else None,
+            "product_count": 0,
+        }, status=201)
+
+
+class AdminCategoryDetailView(AdminAPIView):
+    def patch(self, request, pk):
+        try:
+            category = Category.objects.get(pk=pk)
+        except Category.DoesNotExist:
+            return Response({"detail": "Category not found."}, status=404)
+        name = str(request.data.get("name", category.name)).strip()
+        if not name:
+            return Response({"detail": "Category name is required."}, status=400)
+        if Category.objects.filter(name__iexact=name).exclude(pk=pk).exists():
+            return Response({"detail": "This category name is already in use."}, status=400)
+        category.name = name
+        if request.FILES.get("image"):
+            category.image = request.FILES["image"]
+        category.save()
+        return Response({"id": category.id, "name": category.name,
+                         "image": request.build_absolute_uri(category.image.url) if category.image else None,
+                         "product_count": category.products.count()})
+
+    def delete(self, request, pk):
+        try:
+            category = Category.objects.get(pk=pk)
+        except Category.DoesNotExist:
+            return Response({"detail": "Category not found."}, status=404)
+        if category.products.exists():
+            return Response({"detail": "Move or remove this category's products before deleting it."}, status=409)
+        category.delete()
+        return Response(status=204)
+
+
+class AdminProductManageView(AdminAPIView):
+    def post(self, request):
+        serializer = ProductSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        seller = serializer.validated_data.get("seller")
+        if not seller or seller.role != "seller":
+            return Response({"detail": "Select a valid seller account."}, status=400)
+        product = serializer.save()
+        return Response(ProductSerializer(product, context={"request": request}).data, status=201)
+
+
+class AdminProductDetailView(AdminAPIView):
+    def patch(self, request, pk):
+        try:
+            product = Product.objects.get(pk=pk)
+        except Product.DoesNotExist:
+            return Response({"detail": "Product not found."}, status=404)
+        serializer = ProductSerializer(product, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        if "seller" in serializer.validated_data and serializer.validated_data["seller"].role != "seller":
+            return Response({"detail": "Select a valid seller account."}, status=400)
+        product = serializer.save()
+        return Response(ProductSerializer(product, context={"request": request}).data)
+
+    def delete(self, request, pk):
+        try:
+            product = Product.objects.get(pk=pk)
+        except Product.DoesNotExist:
+            return Response({"detail": "Product not found."}, status=404)
+        product.delete()
+        return Response(status=204)
