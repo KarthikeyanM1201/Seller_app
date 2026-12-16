@@ -5,11 +5,11 @@ React + TypeScript + Vite administration frontend for the FarmMarket Django REST
 ## Live pages
 
 - **Overview:** live user, seller, product, order, payment and delivery totals; recent orders; successful-payment revenue.
-- **Sellers / Customers:** live account records and activate/deactivate controls using the existing Django `is_active` field.
-- **Products:** live catalogue, stock and availability; administrators can hide or publish a product.
+- **Sellers / Customers:** create accounts, edit contact details, search records and activate/deactivate accounts using the existing Django `is_active` field.
+- **Products:** create, edit, delete, upload product images, manage stock and hide/publish products.
 - **Orders:** live orders and line items; administrator order-status updates.
 - **Payments:** live payment records and Razorpay reference IDs (read-only).
-- **Delivery:** live assignments and assigning an active delivery partner to an order.
+- **Categories:** create, rename, upload category images and safely delete unused categories.\n- **Delivery:** create delivery-partner accounts, view assignments and assign active partners to orders.
 - **Reports:** live date-range aggregates for orders, successful payments, revenue and product categories.
 - **Notifications:** send in-app notifications to all active users or a selected role, and review recent notification records.
 - **Settings:** authenticated administrator account area. Platform-wide editable settings are not shown because the backend does not yet contain a settings model/API.
@@ -23,9 +23,9 @@ All endpoints are under `/api/dashboard/admin/` and require a JWT for a Django s
 | Endpoint | Purpose |
 |---|---|
 | `GET overview/` | Database-backed KPI summary and recent orders |
-| `GET users/?role=seller` | Accounts, optionally filtered by role/search |
+| `GET users/?role=seller` | Accounts, optionally filtered by role/search |\n| `POST users/create/` | Create a seller, customer or delivery account (admin creation is superuser-only) |\n| `PATCH users/{id}/` | Update account name, email and phone |
 | `PATCH users/{id}/status/` | Activate/deactivate an account |
-| `GET products/` | Product catalogue |
+| `GET products/` | Product catalogue |\n| `POST products/manage/` | Create a product with optional image upload |\n| `PATCH products/{id}/` | Edit product details and image |\n| `DELETE products/{id}/` | Delete a product |\n| `GET/POST categories/` | List and create product categories |\n| `PATCH/DELETE categories/{id}/` | Rename/update image or delete an unused category |
 | `PATCH products/{id}/status/` | Toggle product availability |
 | `GET orders/` | Orders and line items |
 | `PATCH orders/{id}/status/` | Update order status |
