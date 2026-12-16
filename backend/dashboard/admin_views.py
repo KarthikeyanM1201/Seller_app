@@ -374,3 +374,33 @@ class AdminProductDetailView(AdminAPIView):
             return Response({"detail": "Product not found."}, status=404)
         product.delete()
         return Response(status=204)
+
+
+class AdminUserDetailView(AdminAPIView):
+    def patch(self, request, pk):
+        try:
+            user = User.objects.get(pk=pk)
+        except User.DoesNotExist:
+            return Response({"detail": "User not found."}, status=404)
+        if (user.is_staff or user.is_superuser or user.role == "admin") and not request.user.is_superuser:
+            return Response({"detail": "Only a superuser can edit a privileged account."}, status=403)
+        first_name = str(request.data.get("first_name", user.first_name)).strip()
+        email = str(request.data.get("email", user.email)).strip().lower()
+        phone = str(request.data.get("phone", user.phone or "")).strip() or None
+        if not first_name or not email:
+            return Response({"detail": "Name and email are required."}, status=400)
+        if User.objects.filter(email__iexact=email).exclude(pk=pk).exists():
+            return Response({"detail": "This email is already used by another account."}, status=400)
+        if phone and User.objects.filter(phone=phone).exclude(pk=pk).exists():
+            return Response({"detail": "This phone number is already used by another account."}, status=400)
+        user.first_name = first_name
+        user.email = email
+        user.username = email
+        user.phone = phone
+        user.save(update_fields=["first_name", "email", "username", "phone", "updated_at"])
+        return Response({
+            "id": user.id, "name": user.get_full_name() or user.username,
+            "username": user.username, "email": user.email, "phone": user.phone,
+            "role": user.role, "is_active": user.is_active,
+            "is_verified": user.is_verified, "joined_at": user.date_joined,
+        })
