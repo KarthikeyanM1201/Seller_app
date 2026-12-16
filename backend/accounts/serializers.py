@@ -65,6 +65,8 @@ class UserSerializer(serializers.ModelSerializer):
             "phone",
             "role",
             "is_verified",
+            "is_staff",
+            "is_superuser",
         ]
 
 class LoginSerializer(serializers.Serializer):
