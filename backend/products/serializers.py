@@ -41,7 +41,6 @@ class ProductSerializer(serializers.ModelSerializer):
         ]
 
         read_only_fields = [
-            "seller",
             "created_at",
             "updated_at",
         ]
