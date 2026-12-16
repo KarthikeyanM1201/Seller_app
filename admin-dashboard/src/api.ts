@@ -53,6 +53,7 @@ export const adminApi = {
   overview: () => api.get('/dashboard/admin/overview/'),
   users: (role?: string, search?: string) => api.get<AdminUser[]>('/dashboard/admin/users/', { params: { role: role || undefined, search: search || undefined } }),
   createUser: (payload: { first_name: string; email: string; phone?: string; password: string; role: string }) => api.post<AdminUser>('/dashboard/admin/users/create/', payload),
+  updateUser: (id: number, payload: { first_name: string; email: string; phone?: string }) => api.patch(`/dashboard/admin/users/${id}/`, payload),
   setUserStatus: (id: number, is_active: boolean) => api.patch(`/dashboard/admin/users/${id}/status/`, { is_active }),
   products: (search?: string) => api.get<Product[]>('/dashboard/admin/products/', { params: { search: search || undefined } }),
   createProduct: (payload: FormData) => api.post('/dashboard/admin/products/manage/', payload),
