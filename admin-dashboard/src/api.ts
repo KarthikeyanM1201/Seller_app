@@ -28,7 +28,7 @@ export type AdminUser = {
   role: string; is_active: boolean; is_verified: boolean; joined_at: string
 }
 export type Product = {
-  id: number; seller: number; seller_name: string; category: number; category_name: string
+  id: number; seller_id: number; seller: string; category_id: number; category: string
   name: string; description: string; price: string; stock: number; weight: string
   image: string | null; is_available: boolean; created_at: string; updated_at: string
 }
