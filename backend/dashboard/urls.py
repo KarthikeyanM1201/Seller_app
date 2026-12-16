@@ -4,7 +4,7 @@ from .admin_views import (
     AdminOrderListView, AdminOrderStatusView, AdminOverviewView,
     AdminPaymentListView, AdminProductListView, AdminProductStatusView,
     AdminReportsView, AdminUserListView, AdminUserStatusView, AdminUserCreateView,
-    AdminCategoryListView, AdminCategoryDetailView, AdminProductManageView, AdminProductDetailView,
+    AdminCategoryListView, AdminCategoryDetailView, AdminProductManageView, AdminProductDetailView, AdminUserDetailView,
 )
 from .views import SellerDashboardView
 
@@ -16,6 +16,7 @@ urlpatterns = [
     path("admin/overview/", AdminOverviewView.as_view(), name="admin-overview"),
     path("admin/users/", AdminUserListView.as_view(), name="admin-users"),
     path("admin/users/create/", AdminUserCreateView.as_view(), name="admin-user-create"),
+    path("admin/users/<int:pk>/", AdminUserDetailView.as_view(), name="admin-user-detail"),
     path("admin/users/<int:pk>/status/", AdminUserStatusView.as_view(), name="admin-user-status"),
     path("admin/products/", AdminProductListView.as_view(), name="admin-products"),
     path("admin/products/manage/", AdminProductManageView.as_view(), name="admin-product-create"),
