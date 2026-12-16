@@ -104,7 +104,7 @@ class AdminProductListView(AdminAPIView):
         return Response([{
             "id": p.id, "name": p.name, "seller_id": p.seller_id,
             "seller": p.seller.username, "category_id": p.category_id,
-            "category": p.category.name, "price": p.price, "stock": p.stock,
+            "category": p.category.name, "description": p.description, "price": p.price, "stock": p.stock,
             "weight": p.weight, "image": request.build_absolute_uri(p.image.url) if p.image else None,
             "is_available": p.is_available, "created_at": p.created_at,
         } for p in qs])
