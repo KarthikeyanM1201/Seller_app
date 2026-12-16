@@ -1,10 +1,27 @@
 from django.urls import path
+from .admin_views import (
+    AdminDeliveryAssignView, AdminDeliveryListView, AdminNotificationView,
+    AdminOrderListView, AdminOrderStatusView, AdminOverviewView,
+    AdminPaymentListView, AdminProductListView, AdminProductStatusView,
+    AdminReportsView, AdminUserListView, AdminUserStatusView,
+)
 from .views import SellerDashboardView
 
 urlpatterns = [
-    path(
-        "",
-        SellerDashboardView.as_view(),
-        name="seller-dashboard",
-    ),
+    # Seller-facing dashboard
+    path("", SellerDashboardView.as_view(), name="seller-dashboard"),
+
+    # Super Admin APIs (staff/superuser or role=admin)
+    path("admin/overview/", AdminOverviewView.as_view(), name="admin-overview"),
+    path("admin/users/", AdminUserListView.as_view(), name="admin-users"),
+    path("admin/users/<int:pk>/status/", AdminUserStatusView.as_view(), name="admin-user-status"),
+    path("admin/products/", AdminProductListView.as_view(), name="admin-products"),
+    path("admin/products/<int:pk>/status/", AdminProductStatusView.as_view(), name="admin-product-status"),
+    path("admin/orders/", AdminOrderListView.as_view(), name="admin-orders"),
+    path("admin/orders/<int:pk>/status/", AdminOrderStatusView.as_view(), name="admin-order-status"),
+    path("admin/payments/", AdminPaymentListView.as_view(), name="admin-payments"),
+    path("admin/deliveries/", AdminDeliveryListView.as_view(), name="admin-deliveries"),
+    path("admin/deliveries/assign/", AdminDeliveryAssignView.as_view(), name="admin-delivery-assign"),
+    path("admin/notifications/", AdminNotificationView.as_view(), name="admin-notifications"),
+    path("admin/reports/", AdminReportsView.as_view(), name="admin-reports"),
 ]
