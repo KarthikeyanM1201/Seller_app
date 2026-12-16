@@ -31,3 +31,7 @@ Thumbs.db
 # Build files
 dist/
 build/
+# Node.js dependencies and generated frontend files
+node_modules/
+**/node_modules/
+.vite/
